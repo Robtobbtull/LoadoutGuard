@@ -186,6 +186,27 @@ static class SelfTest
         Check(fresh.Flash && fresh.FlashSeconds == 3, "defaults: the red flash is on, for 3 seconds");
         Check(Theme.Find("nope") == Theme.All[0] && Theme.Find(null) == Theme.All[0], "an unknown theme falls back to the first");
 
+        Check(!new Settings().AdvancedLook, "Advanced look is off by default");
+        Check(!Settings.Parse(new[] { "theme=Ember", "flash=true" }).AdvancedLook, "an old settings file without the key loads with Advanced look off");
+        Check(Settings.Parse(new[] { "advancedLook=true" }).AdvancedLook, "advancedLook=true turns it on");
+        Check(!Settings.Parse(new[] { "advancedLook=maybe" }).AdvancedLook, "a bad advancedLook value keeps it off");
+        var look = new Settings { Theme = "Ember" };
+        Check(Theme.Resolve(look) == Theme.Find("Ember"), "with Advanced look off the chosen theme object is used unchanged");
+        look.AdvancedLook = true;
+        var attic = Theme.Resolve(look);
+        Check(attic.Advanced && attic.Dark && attic.Accent == Color.FromArgb(0xd0, 0x8a, 0x5e) && attic.Bg == Color.FromArgb(0x14, 0x11, 0x10),
+            "Advanced look with a dark theme gives the Attic palette");
+        Check(attic.Base == Theme.Find("Ember") && attic.Surface == Color.FromArgb(0x1b, 0x17, 0x15) && attic.Line == Color.FromArgb(0x38, 0x2f, 0x29),
+            "the Attic theme remembers the chosen theme and has its surface and line colours");
+        look.Theme = "Paper";
+        var light = Theme.Resolve(look);
+        Check(light.Advanced && !light.Dark && light.Bg == Color.FromArgb(0xf5, 0xf5, 0xf5) && light.Accent == Color.FromArgb(0x11, 0x11, 0x11),
+            "Advanced look with Paper gives the Light palette");
+        Check(Theme.Resolve(look) == light, "the resolved theme is cached, not rebuilt");
+        Check(Theme.Resolve(new Settings { Theme = "Nebula", AdvancedLook = true }).Base == Theme.Find("Nebula"), "each chosen theme resolves to its own Attic copy");
+        look.AdvancedLook = false;
+        Check(Theme.Resolve(look) == Theme.Find("Paper"), "turning Advanced look off gives the original Paper theme back");
+
         string path = Path.Combine(Path.GetTempPath(), "LoadoutGuard-selftest-" + Guid.NewGuid().ToString("N") + ".ini");
         try
         {
@@ -196,6 +217,7 @@ static class SelfTest
             original.FlashSeconds = 0;
             original.FlashStrength = 1;
             original.Theme = "Ember";
+            original.AdvancedLook = true;
             original.SaveButtonArea = "0.1,0.2,0.3,0.4";
             original.CustomMessage = "Insure the ship = do it now!";
             original.Save(path);
@@ -207,8 +229,11 @@ static class SelfTest
             Check(new Settings().CustomMessage == "", "no custom message by default");
             Check(back.GameLog == original.GameLog && back.EditorOpenPattern == original.EditorOpenPattern
                 && back.BannerSeconds == 7 && !back.Flash && back.FlashSeconds == 0 && back.FlashStrength == 1 && back.Theme == "Ember"
-                && back.SaveButtonArea == "0.1,0.2,0.3,0.4",
-                "saved settings read back unchanged");
+                && back.SaveButtonArea == "0.1,0.2,0.3,0.4" && back.AdvancedLook,
+                "saved settings read back unchanged, Advanced look on included");
+            original.AdvancedLook = false;
+            original.Save(path);
+            Check(!Settings.Parse(File.ReadAllLines(path)).AdvancedLook, "Advanced look off reads back off");
         }
         finally
         {

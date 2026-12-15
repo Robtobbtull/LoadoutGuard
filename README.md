@@ -84,6 +84,7 @@ Everything is stored in `%APPDATA%\LoadoutGuard\settings.ini`. The window covers
 | `flashSeconds` | `3` | How long it blinks, in seconds (one blink a second). `0` blinks until the banner closes. |
 | `flashStrength` | `2` | How strong the red is, from `1` (most subtle) to `5`. |
 | `theme` | `Monochrome` | `Monochrome`, `Nebula`, `Ember`, `Midnight`, `mobiGlas` or `Paper`. |
+| `advancedLook` | `false` | A square, flat look with thin lines and serif text. Dark themes use the Attic palette, Paper uses Light. Also in the window under **General**. |
 | `editorOpenPattern` | `<UI - LoadoutEditor> .*(InitLoadout\|OnLoadoutQueriesFinished)` | Regular expression for the "editor opened" log line, which starts watching for Save clicks. Empty turns Save detection off. |
 | `saveButtonArea` | `0.754,0.799,0.904,0.856` | Where SAVE CHANGES AND EQUIP is: left,top,right,bottom as fractions of the game's 16:9 menu area (0 = left/top edge, 1 = right/bottom edge). On a 16:9 screen that is the whole game window. Use a dot as the decimal point. Empty turns Save detection off. |
 | `bannerSeconds` | `20` | How long the banner stays on screen. |

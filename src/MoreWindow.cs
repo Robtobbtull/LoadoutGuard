@@ -43,7 +43,7 @@ class MoreWindow : Form
         done.Click += delegate { Close(); };
         Controls.Add(done);
 
-        var t = Theme.Find(settings.Theme);
+        var t = Theme.Resolve(settings);
         BackColor = t.Bg;
         foreach (Control control in Controls) Ui.Recolor(control, t, t.Bg);
         title.ForeColor = t.Text;

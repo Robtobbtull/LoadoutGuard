@@ -114,6 +114,7 @@ static class Program
             AutoStart.Refresh(settings.IsNew);
             if (!RunByPowerShell) Updater.CleanUp(Application.ExecutablePath);
 
+            Ui.UseSerif = settings.AdvancedLook; // before any window makes its fonts
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false); // labels draw like TextRenderer measures
             bool atSignIn = Array.IndexOf(args, AutoStart.Argument) >= 0;
@@ -180,7 +181,7 @@ class TrayApp : ApplicationContext
         this.saveButton = saveButton;
         ui = SynchronizationContext.Current; // set up by the banner form created above
         tail = new LogTail(settings.GameLog);
-        banner.ApplyTheme(Theme.Find(settings.Theme));
+        banner.ApplyTheme(Theme.Resolve(settings));
         banner.VisibleChanged += delegate { if (!banner.Visible) flash.Stop(); }; // closing the banner ends the blinking
         mouse.GameClicked += OnGameClicked;
 
@@ -188,7 +189,7 @@ class TrayApp : ApplicationContext
         openItem.DefaultItem = true;
         pauseItem = new MenuItem("Pause reminders", delegate { pauseItem.Checked = !pauseItem.Checked; });
         tray.ContextMenu = new ContextMenu(new[] { openItem, pauseItem, new MenuItem("-"), new MenuItem("Exit", delegate { ExitThread(); }) });
-        tray.Icon = Ui.MakeIcon(Theme.Find(settings.Theme));
+        tray.Icon = Ui.MakeIcon(Theme.Resolve(settings));
         tray.DoubleClick += delegate { ShowWindow(); };
         tray.Visible = true;
 
@@ -271,7 +272,7 @@ class TrayApp : ApplicationContext
     // Removes everything LoadoutGuard put on this PC, then exits.
     void Uninstall()
     {
-        var popup = new Popup(Theme.Find(settings.Theme));
+        var popup = new Popup(Theme.Resolve(settings));
         popup.Set("Uninstall LoadoutGuard?",
             "This removes LoadoutGuard from this PC: its settings, its startup entry and the program itself. Your game is not touched.",
             "Uninstall", delegate { popup.Close(); RemoveEverything(); }, "Cancel");
@@ -313,7 +314,7 @@ class TrayApp : ApplicationContext
 
     void OpenUpdatePopup()
     {
-        updatePopup = new Popup(Theme.Find(settings.Theme));
+        updatePopup = new Popup(Theme.Resolve(settings));
         updatePopup.FormClosed += delegate { updatePopup = null; };
     }
 
@@ -409,8 +410,9 @@ class TrayApp : ApplicationContext
     // The window already changed (and saved) the shared settings; apply what needs applying.
     void OnSettingsChanged()
     {
-        banner.ApplyTheme(Theme.Find(settings.Theme));
-        tray.Icon = Ui.MakeIcon(Theme.Find(settings.Theme));
+        Ui.UseSerif = settings.AdvancedLook;
+        banner.ApplyTheme(Theme.Resolve(settings));
+        tray.Icon = Ui.MakeIcon(Theme.Resolve(settings));
         if (!string.Equals(tail.FilePath, settings.GameLog, StringComparison.OrdinalIgnoreCase))
             tail = new LogTail(settings.GameLog);
         Poll();

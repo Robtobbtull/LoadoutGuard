@@ -19,6 +19,7 @@ class Settings
     public int FlashSeconds = 3; // 0 = until the banner closes
     public int FlashStrength = 2; // 1 (most subtle) to 5
     public string Theme = "Monochrome";
+    public bool AdvancedLook = false; // square corners, thin lines and serif text in the Attic (dark) or Light palette
 
     // True when no settings file existed yet (first run).
     public bool IsNew;
@@ -63,6 +64,7 @@ class Settings
                 case "flashseconds": s.FlashSeconds = Number(value, 0, s.FlashSeconds); break;
                 case "flashstrength": s.FlashStrength = Math.Min(5, Number(value, 1, s.FlashStrength)); break;
                 case "theme": s.Theme = value; break;
+                case "advancedlook": s.AdvancedLook = Bool(value, s.AdvancedLook); break;
             }
         }
         return s;
@@ -92,6 +94,8 @@ class Settings
             "flashStrength=" + FlashStrength,
             "; Monochrome, Nebula, Ember, Midnight, mobiGlas or Paper.",
             "theme=" + Theme,
+            "; A square, flat look with serif text (true or false). Dark themes become Attic, Paper becomes Light.",
+            "advancedLook=" + Text(AdvancedLook),
             "",
             "; Advanced. Regular expression for the Game.log line written when the loadout editor opens,",
             "; which starts watching for Save clicks. Update it if a game patch changes that line.",
