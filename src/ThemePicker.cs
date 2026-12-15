@@ -72,7 +72,7 @@ class ThemePicker : Form
 
     void ApplyTheme()
     {
-        var t = Theme.Find(settings.Theme);
+        var t = Theme.Resolve(settings);
         BackColor = t.Bg;
         foreach (Control control in Controls) Ui.Recolor(control, t, t.Bg);
         title.ForeColor = t.Text;

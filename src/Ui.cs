@@ -13,6 +13,9 @@ static class Ui
 
     public static readonly string TextFamily = Pick("Segoe UI Variable Text", "Segoe UI");
     public static readonly string HeadingFamily = Pick("Segoe UI Variable Display Semibold", "Segoe UI Semibold");
+    // Advanced look: the nearest installed serif to Philosopher.
+    public static readonly string SerifFamily = PickFirst(TextFamily, "Cambria", "Georgia", "Palatino Linotype", "Palatino", "Baskerville", "Noto Serif");
+    public static bool UseSerif; // set with the look; fonts made afterwards (and Refont) follow it
 
     // Call once at start, before any window is made. Shrinks sizes and fonts alike when the screen
     // is too short for content this tall (in pixels at 100% scaling), e.g. 1366x768, or 1080p at 150%.
@@ -29,12 +32,38 @@ static class Ui
 
     public static Font Font(float points)
     {
-        return new Font(TextFamily, points * fit);
+        return new Font(UseSerif ? SerifFamily : TextFamily, points * fit);
     }
 
     public static Font Heading(float points)
     {
-        return new Font(HeadingFamily, points * fit);
+        return UseSerif ? new Font(SerifFamily, points * fit, FontStyle.Bold) : new Font(HeadingFamily, points * fit);
+    }
+
+    // Switches the fonts of a control tree between the normal and the serif family, keeping sizes.
+    public static void Refont(Control control)
+    {
+        var f = control.Font;
+        bool heading = f.Name == HeadingFamily || (f.Name == SerifFamily && f.Bold);
+        if (heading || f.Name == TextFamily || f.Name == SerifFamily)
+            control.Font = heading
+                ? (UseSerif ? new Font(SerifFamily, f.SizeInPoints, FontStyle.Bold) : new Font(HeadingFamily, f.SizeInPoints))
+                : new Font(UseSerif ? SerifFamily : TextFamily, f.SizeInPoints);
+        foreach (Control child in control.Controls) Refont(child);
+    }
+
+    // Square corners with the Advanced look, otherwise the given (already scaled) radius.
+    public static int Rad(Theme theme, int radius)
+    {
+        return theme.Advanced ? 0 : radius;
+    }
+
+    static string PickFirst(string fallback, params string[] names)
+    {
+        foreach (var name in names)
+            using (var font = new Font(name, 10f))
+                if (font.Name == name) return name;
+        return fallback;
     }
 
     // Windows 11 has Segoe UI Variable; Windows 10 falls back to Segoe UI.
@@ -64,6 +93,16 @@ static class Ui
     // A rounded box filling bounds, with an optional border drawn just inside its edge.
     public static void Box(Graphics g, Rectangle bounds, float radius, Color fill, Color border, float borderWidth)
     {
+        if (radius <= 0)
+        {
+            // square: pixel-exact fills, so a 1px line stays crisp
+            g.SmoothingMode = SmoothingMode.None;
+            int bw = (int)Math.Round(borderWidth);
+            using (var brush = new SolidBrush(bw > 0 ? border : fill)) g.FillRectangle(brush, bounds);
+            if (bw > 0)
+                using (var brush = new SolidBrush(fill)) g.FillRectangle(brush, Rectangle.Inflate(bounds, -bw, -bw));
+            return;
+        }
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         float inset = borderWidth / 2f;
@@ -175,8 +214,10 @@ class PaintedControl : Control
     public Theme Theme
     {
         get { return theme; }
-        set { theme = value; Invalidate(); }
+        set { theme = value; OnThemeChanged(); Invalidate(); }
     }
+
+    protected virtual void OnThemeChanged() { }
 
     // keyboard focus shows a ring; mouse clicks don't
     protected bool FocusRing
@@ -209,7 +250,7 @@ class Card : Panel
     {
         var g = e.Graphics;
         g.Clear(BackColor);
-        Ui.Box(g, ClientRectangle, Ui.S(12), theme.Surface, theme.Line, 1);
+        Ui.Box(g, ClientRectangle, Ui.Rad(theme, Ui.S(12)), theme.Surface, theme.Line, 1);
         using (var pen = new Pen(theme.Line))
             foreach (int y in Dividers) g.DrawLine(pen, Ui.S(16), y, Width - Ui.S(16), y);
     }
@@ -254,11 +295,30 @@ class Toggle : PaintedControl
         base.OnKeyDown(e);
     }
 
+    // the square switch is 40 wide; it keeps its right edge
+    protected override void OnThemeChanged()
+    {
+        int w = Ui.S(theme.Advanced ? 40 : 38);
+        if (Width == w) return;
+        Left += Width - w;
+        Width = w;
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.Clear(BackColor);
         var r = ClientRectangle;
+        if (theme.Advanced)
+        {
+            // 40x22 square track, 14px knob
+            Color edge = FocusRing ? theme.Accent : on ? theme.Accent : theme.Line;
+            Ui.Box(g, r, 0, on ? theme.Accent : theme.Side, edge, FocusRing ? Ui.S(2) : 1);
+            int inset = Ui.S(4), side = Ui.S(14);
+            using (var knob = new SolidBrush(on ? theme.AccentInk : theme.Text2))
+                g.FillRectangle(knob, on ? r.Width - inset - side : inset, (r.Height - side) / 2, side, side);
+            return;
+        }
         Color border = FocusRing ? theme.Accent2 : on ? theme.Accent : theme.Line2;
         Ui.Box(g, r, r.Height / 2f, on ? theme.Accent : theme.Surface2, border, FocusRing ? Ui.S(2) : 1);
         int pad = Ui.S(3), d = r.Height - 2 * pad;
@@ -295,11 +355,14 @@ class PillButton : PaintedControl
     {
         var g = e.Graphics;
         g.Clear(BackColor);
-        Color fill = Primary ? (hover ? theme.Accent2 : theme.Accent) : (hover ? theme.Surface2 : theme.Surface);
+        // Advanced look: transparent with a hairline; the primary one is filled with the accent
+        Color rest = theme.Advanced ? BackColor : theme.Surface;
+        Color fill = Primary ? (hover ? theme.Accent2 : theme.Accent) : (hover ? theme.Surface2 : rest);
         if (down) fill = Theme.Mix(fill, theme.Bg, 0.15);
-        Color border = FocusRing ? theme.Accent : Primary ? fill : theme.Line2;
-        Ui.Box(g, ClientRectangle, Ui.S(8), fill, border, FocusRing ? Ui.S(2) : 1);
-        Ui.Text(g, Text, Font, ClientRectangle, Primary ? theme.AccentInk : theme.Text, fill,
+        Color border = FocusRing ? theme.Accent : Primary ? (theme.Advanced ? theme.Accent : fill) : theme.Line2;
+        Ui.Box(g, ClientRectangle, Ui.Rad(theme, Ui.S(8)), fill, border, FocusRing ? Ui.S(2) : 1);
+        using (var bold = theme.Advanced && Primary ? new Font(Font, FontStyle.Bold) : null)
+        Ui.Text(g, Text, bold ?? Font, ClientRectangle, Primary ? theme.AccentInk : theme.Text, fill,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
     }
 }
@@ -319,7 +382,14 @@ class ThemeCard : PaintedControl
 
     bool Chosen
     {
-        get { return theme == Own; }
+        get { return theme.Base == Own; }
+    }
+
+    // a round dot, or a square one with the Advanced look
+    void Dot(Graphics g, Brush brush, int x, int y, int size)
+    {
+        if (theme.Advanced) g.FillRectangle(brush, x, y, size, size);
+        else g.FillEllipse(brush, x, y, size, size);
     }
 
     protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -337,17 +407,17 @@ class ThemeCard : PaintedControl
         g.Clear(BackColor);
         var r = ClientRectangle;
         Color border = Chosen || FocusRing ? theme.Accent : hover ? theme.Text3 : theme.Line2;
-        Ui.Box(g, r, Ui.S(12), theme.Side, border, Chosen ? Ui.S(2) : 1);
+        Ui.Box(g, r, Ui.Rad(theme, Ui.S(12)), theme.Side, border, Chosen ? Ui.S(2) : 1);
 
         // swatch on the left: the theme's background with a text bar and accent + text dots
         int pad = Ui.S(7);
         var swatch = new Rectangle(pad, pad, Ui.S(34), r.Height - 2 * pad);
-        Ui.Box(g, swatch, Ui.S(7), Own.Bg, Own.Line2, 1);
+        Ui.Box(g, swatch, Ui.Rad(theme, Ui.S(7)), Own.Bg, Own.Line2, 1);
         var bar = new Rectangle(swatch.X + Ui.S(6), swatch.Y + Ui.S(8), Ui.S(20), Ui.S(5));
-        Ui.Box(g, bar, Ui.S(2.5f), Own.Text3, Own.Text3, 0);
+        Ui.Box(g, bar, Ui.Rad(theme, Ui.S(2.5f)), Own.Text3, Own.Text3, 0);
         int dot = Ui.S(9), y = swatch.Bottom - Ui.S(7) - dot;
-        using (var accent = new SolidBrush(Own.Accent)) g.FillEllipse(accent, swatch.X + Ui.S(6), y, dot, dot);
-        using (var text = new SolidBrush(Own.Text)) g.FillEllipse(text, swatch.X + Ui.S(6) + dot + Ui.S(3), y, dot, dot);
+        using (var accent = new SolidBrush(Own.Accent)) Dot(g, accent, swatch.X + Ui.S(6), y, dot);
+        using (var text = new SolidBrush(Own.Text)) Dot(g, text, swatch.X + Ui.S(6) + dot + Ui.S(3), y, dot);
 
         var label = new Rectangle(swatch.Right + Ui.S(8), 0, r.Width - swatch.Right - Ui.S(14), r.Height);
         Ui.Text(g, Own.Name, Font, label, Chosen ? theme.Text : theme.Text2, theme.Side,
@@ -364,7 +434,7 @@ class PathBox : PaintedControl
     {
         var g = e.Graphics;
         g.Clear(BackColor);
-        Ui.Box(g, ClientRectangle, Ui.S(8), theme.Side, theme.Line, 1);
+        Ui.Box(g, ClientRectangle, Ui.Rad(theme, Ui.S(8)), theme.Side, theme.Line, 1);
         var inner = Rectangle.Inflate(ClientRectangle, -Ui.S(12), 0);
         Ui.Text(g, Text, Font, inner, theme.Text2, theme.Side,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.PathEllipsis);

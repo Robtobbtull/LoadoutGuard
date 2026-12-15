@@ -9,7 +9,7 @@ class ReminderForm : Form
 {
     const string Hint = "Click to close";
     readonly Timer hideTimer = new Timer();
-    readonly Font titleFont = Ui.Heading(13f), bodyFont = Ui.Font(10.5f), hintFont = Ui.Font(9f);
+    Font titleFont = Ui.Heading(13f), bodyFont = Ui.Font(10.5f), hintFont = Ui.Font(9f);
     Theme theme = Theme.All[0];
     string title = "", body = "";
 
@@ -33,7 +33,16 @@ class ReminderForm : Form
 
     public void ApplyTheme(Theme value)
     {
+        bool refont = value.Advanced != theme.Advanced;
         theme = value;
+        if (refont)
+        {
+            // fonts follow the look; the next ShowMessage measures with them
+            titleFont = Ui.Heading(13f);
+            bodyFont = Ui.Font(10.5f);
+            hintFont = Ui.Font(9f);
+        }
+        if (IsHandleCreated) RoundCorners();
         Invalidate();
     }
 
@@ -56,7 +65,13 @@ class ReminderForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        int round = 2; // DWMWCP_ROUND: rounded window corners on Windows 11, ignored on Windows 10
+        RoundCorners();
+    }
+
+    void RoundCorners()
+    {
+        // DWMWCP_ROUND: rounded window corners on Windows 11, ignored on Windows 10; square with the Advanced look
+        int round = theme.Advanced ? 1 : 2;
         DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
     }
 
@@ -86,7 +101,8 @@ class ReminderForm : Form
     {
         var g = e.Graphics;
         g.Clear(theme.Surface);
-        Ui.Box(g, ClientRectangle, Ui.S(8), theme.Surface, theme.Accent, Ui.S(1.5f));
+        if (theme.Advanced) Ui.Box(g, ClientRectangle, 0, theme.Surface, theme.Accent, 1);
+        else Ui.Box(g, ClientRectangle, Ui.S(8), theme.Surface, theme.Accent, Ui.S(1.5f));
         Ui.Shield(g, new RectangleF(Ui.S(20), Ui.S(18), Ui.S(26), Ui.S(29)), theme.Accent, theme.Dark ? theme.Surface : theme.AccentInk);
 
         var text = TextArea();

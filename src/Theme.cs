@@ -7,12 +7,15 @@ class Theme
 {
     public readonly string Name;
     public readonly bool Dark;
+    public readonly bool Advanced; // the square Socrates look: no rounded corners, thin lines
+    public readonly Theme Base;    // the theme the user picked (this one, unless Advanced)
     public readonly Color Bg, Side, Surface, Surface2, Line, Line2, Text, Text2, Text3, Accent, Accent2, AccentInk, Danger;
 
     Theme(string name, bool dark, int bg, int side, int surface, int surface2, int tint, double line, double line2,
           int text, int text2, int text3, int accent, int accent2, int accentInk, int danger)
     {
         Name = name;
+        Base = this;
         Dark = dark;
         Bg = Rgb(bg);
         Side = Rgb(side);
@@ -25,6 +28,26 @@ class Theme
         Text3 = Rgb(text3);
         Accent = Rgb(accent);
         Accent2 = Rgb(accent2);
+        AccentInk = Rgb(accentInk);
+        Danger = Rgb(danger);
+    }
+
+    // The Socrates look: every colour is given, and Line2 is the same hairline as Line.
+    Theme(Theme baseTheme, int bg, int well, int surface, int raise, int line, int text, int text2, int accent, int accentInk, int danger)
+    {
+        Name = baseTheme.Name;
+        Base = baseTheme;
+        Dark = baseTheme.Dark;
+        Advanced = true;
+        Bg = Rgb(bg);
+        Side = Rgb(well); // recessed wells: inputs and the path box
+        Surface = Rgb(surface);
+        Surface2 = Rgb(raise);
+        Line = Line2 = Rgb(line);
+        Text = Rgb(text);
+        Text2 = Text3 = Rgb(text2);
+        Accent = Rgb(accent);
+        Accent2 = Mix(Accent, Color.White, 0.12);
         AccentInk = Rgb(accentInk);
         Danger = Rgb(danger);
     }
@@ -52,6 +75,29 @@ class Theme
         foreach (var t in All)
             if (string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)) return t;
         return All[0];
+    }
+
+    // The theme to draw with: the chosen one, or with Advanced look its dark (Attic) or light palette.
+    public static Theme Resolve(Settings settings)
+    {
+        return Find(settings.Theme, settings.AdvancedLook);
+    }
+
+    static readonly System.Collections.Generic.Dictionary<Theme, Theme> advanced = new System.Collections.Generic.Dictionary<Theme, Theme>();
+
+    public static Theme Find(string name, bool advancedLook)
+    {
+        var t = Find(name);
+        if (!advancedLook) return t;
+        Theme a;
+        if (!advanced.TryGetValue(t, out a))
+        {
+            a = t.Dark
+                ? new Theme(t, 0x141110, 0x0d0b0a, 0x1b1715, 0x24201c, 0x382f29, 0xece2d0, 0xa39684, 0xd08a5e, 0x141110, 0xc4574a) // Attic
+                : new Theme(t, 0xf5f5f5, 0xf0f0f0, 0xffffff, 0xe6e6e6, 0xdfdfdf, 0x111111, 0x474747, 0x111111, 0xf5f5f5, 0xd1242f); // Light
+            advanced[t] = a;
+        }
+        return a;
     }
 
     public static Color Mix(Color a, Color b, double amount)

@@ -10,7 +10,7 @@ class MainWindow : Form
 {
     static readonly int[] SecondSteps = { 5, 10, 15, 20, 30, 45, 60, 90, 120 };
     static readonly int[] FlashSteps = { 3, 5, 10, 20, 30, 60, 0 }; // 0 = until the banner closes
-    public const int Height96 = 630;
+    public const int Height96 = 678;
     const int Width96 = 540, Pad = 24, Inner = Width96 - 2 * Pad, Right = Inner - 18, RowH = 48;
     const string FooterText = "Closing this window keeps LoadoutGuard running in the tray.";
 
@@ -19,7 +19,7 @@ class MainWindow : Form
     readonly Mark mark = new Mark();
     readonly Label title = new Label(), footer = new Label();
     readonly Label secondsValue = new Label(), flashValue = new Label(), strengthValue = new Label(), themeName = new Label();
-    readonly Toggle startup = new Toggle(), flash = new Toggle();
+    readonly Toggle startup = new Toggle(), flash = new Toggle(), advancedLook = new Toggle();
     readonly PillButton fewer = new PillButton(), more = new PillButton(), test = new PillButton();
     readonly PillButton shorter = new PillButton(), longer = new PillButton(), weaker = new PillButton(), stronger = new PillButton();
     readonly PillButton chooseTheme = new PillButton(), browse = new PillButton(), options = new PillButton();
@@ -127,7 +127,7 @@ class MainWindow : Form
 
         // theme and startup
         Section("General", 394);
-        var general = AddCard(414, 2, RowH);
+        var general = AddCard(414, 3, RowH);
         var themeLabel = new Label { Text = "Theme", Font = Ui.Font(10.5f) };
         PlaceText(general, themeLabel, 18, 5);
         rowTitles.Add(themeLabel);
@@ -141,18 +141,20 @@ class MainWindow : Form
             using (var picker = new ThemePicker(settings, delegate { ApplyTheme(); Changed(); }))
                 picker.ShowDialog(this);
         };
-        ToggleRow(general, 1, startup, "Start with Windows", "Opens quietly in the tray when you sign in",
+        ToggleRow(general, 1, advancedLook, "Advanced look", "Square corners, thin lines and serif text",
+            settings.AdvancedLook, delegate { settings.AdvancedLook = advancedLook.Checked; ApplyTheme(); });
+        ToggleRow(general, 2, startup, "Start with Windows", "Opens quietly in the tray when you sign in",
             AutoStart.Enabled, delegate { SetAutoStart(); });
 
         // Game.log
-        logSection = Section("Path to Game.log", 528);
+        logSection = Section("Path to Game.log", 576);
         // typed, pasted or browsed; same rounded frame as the message box
         var logFrame = new PathBox { Cursor = Cursors.IBeam };
-        Place(this, logFrame, Pad, 548, Inner - 108, 36);
+        Place(this, logFrame, Pad, 596, Inner - 108, 36);
         logFrame.Click += delegate { logPath.Focus(); };
         logPath.BorderStyle = BorderStyle.None;
         logPath.Text = settings.GameLog; // before the handler, so loading doesn't count as a change
-        Place(this, logPath, Pad + 12, 548, Inner - 108 - 24, 20);
+        Place(this, logPath, Pad + 12, 596, Inner - 108 - 24, 20);
         logPath.Top = logFrame.Top + (logFrame.Height - logPath.Height) / 2;
         logPath.BringToFront();
         logPath.TextChanged += delegate
@@ -162,12 +164,12 @@ class MainWindow : Form
         };
         logPath.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) e.SuppressKeyPress = true; }; // no error ding
         browse.Text = "Browse...";
-        Place(this, browse, Pad + Inner - 100, 548, 100, 36);
+        Place(this, browse, Pad + Inner - 100, 596, 100, 36);
         browse.Click += delegate { Browse(); };
 
         footer.Text = FooterText;
         footer.Font = Ui.Font(9f);
-        PlaceText(this, footer, Pad, 598);
+        PlaceText(this, footer, Pad, 646);
 
         ApplyTheme();
         Shown += delegate { ActiveControl = null; }; // no blinking caret in the message box on open
@@ -178,8 +180,8 @@ class MainWindow : Form
     public void ShowStatus(bool logFound)
     {
         this.logFound = logFound;
-        var t = Theme.Find(settings.Theme);
-        logSection.Text = logFound ? "Path to Game.log" : "Game.log not found. Set where it is:";
+        var t = Theme.Resolve(settings);
+        logSection.Text = Caps(logFound ? "Path to Game.log" : "Game.log not found. Set where it is:");
         logSection.ForeColor = logFound ? t.Text3 : t.Danger;
     }
 
@@ -191,7 +193,9 @@ class MainWindow : Form
 
     void ApplyTheme()
     {
-        var t = Theme.Find(settings.Theme);
+        var t = Theme.Resolve(settings);
+        Ui.UseSerif = t.Advanced;
+        Ui.Refont(this); // no-op unless the look changed
         BackColor = t.Bg;
         foreach (Control control in Controls) Ui.Recolor(control, t, t.Bg);
         Icon = Ui.MakeIcon(t);
@@ -202,7 +206,11 @@ class MainWindow : Form
         logPath.ForeColor = t.Text2;
         customMessage.BackColor = logPath.BackColor = t.Side;
         footer.ForeColor = t.Text3;
-        foreach (var label in sections) label.ForeColor = t.Text3;
+        foreach (var label in sections)
+        {
+            label.ForeColor = t.Text3;
+            if (label != logSection) label.Text = Caps((string)label.Tag);
+        }
         foreach (var label in rowTitles) label.ForeColor = t.Text;
         foreach (var label in rowNotes) label.ForeColor = t.Text3;
         themeName.Text = t.Name;
@@ -312,11 +320,17 @@ class MainWindow : Form
         }
     }
 
+    // Section labels are upper case with the Advanced look.
+    string Caps(string text)
+    {
+        return settings.AdvancedLook ? text.ToUpperInvariant() : text;
+    }
+
     // ---- layout helpers (positions at 100% scaling) ----
 
     Label Section(string text, int y)
     {
-        var label = new Label { Text = text, Font = Ui.Font(9f) };
+        var label = new Label { Text = text, Tag = text, Font = Ui.Font(9f) };
         PlaceText(this, label, Pad + 2, y);
         sections.Add(label);
         return label;
